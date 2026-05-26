@@ -32,10 +32,6 @@ namespace Ezereal
         [SerializeField] TMP_Text currentGearTMP_UI;
         [SerializeField] TMP_Text currentGearTMP_Dashboard;
 
-        [SerializeField] TMP_Text currentSpeedTMP_UI;
-        [SerializeField] TMP_Text currentSpeedTMP_Dashboard;
-        [SerializeField] Slider accelerationSlider;
-
         [Header("Settings")]
         public bool isStarted = true;
 
@@ -70,6 +66,11 @@ namespace Ezereal
         [SerializeField] float RearRightWheelRPM = 0f;
 
         [SerializeField] float speedFactor = 0f; // Leave at zero. Responsible for smooth acceleration and near-top-speed slowdown.
+
+        public float BrakeInput => currentBrakeValue;
+        public float HandbrakeInput => currentHandbrakeValue;
+        public float AccelerationInput => currentAccelerationValue;
+
 
         private void Awake()
         {
@@ -242,7 +243,6 @@ namespace Ezereal
                     }
                 }
 
-                UpdateAccelerationSlider();
             }
         }
 
@@ -493,20 +493,6 @@ namespace Ezereal
         {
             speed = Mathf.Abs(speed);
 
-            currentSpeedTMP_UI.text = speed.ToString("F0");
-            currentSpeedTMP_Dashboard.text = speed.ToString("F0");
-        }
-
-        void UpdateAccelerationSlider()
-        {
-            if (currentGear == AutomaticGears.Drive || currentGear == AutomaticGears.Reverse)
-            {
-                accelerationSlider.value = Mathf.Lerp(accelerationSlider.value, currentAccelerationValue, Time.deltaTime * 15f);
-            }
-            else
-            {
-                accelerationSlider.value = 0;
-            }
         }
 
         public bool InAir()
@@ -519,6 +505,45 @@ namespace Ezereal
                 }
             }
             return true;
+        }
+        public void ForceStartEngine()
+        {
+            if (isStarted) return;
+
+            isStarted = true;
+
+            Debug.Log("Car started.");
+
+            if (ezerealLightController != null)
+                ezerealLightController.MiscLightsOn();
+
+            if (ezerealSoundController != null)
+                ezerealSoundController.TurnOnEngineSound();
+        }
+
+        public void ForceStopEngine()
+        {
+            if (!isStarted) return;
+
+            isStarted = false;
+
+            Debug.Log("Car turned off.");
+
+            if (ezerealLightController != null)
+                ezerealLightController.AllLightsOff();
+
+            if (ezerealSoundController != null)
+                ezerealSoundController.TurnOffEngineSound();
+
+            StopAllMotorTorque();
+        }
+
+        private void StopAllMotorTorque()
+        {
+            if (frontLeftWheelCollider != null) frontLeftWheelCollider.motorTorque = 0;
+            if (frontRightWheelCollider != null) frontRightWheelCollider.motorTorque = 0;
+            if (rearLeftWheelCollider != null) rearLeftWheelCollider.motorTorque = 0;
+            if (rearRightWheelCollider != null) rearRightWheelCollider.motorTorque = 0;
         }
     }
 }

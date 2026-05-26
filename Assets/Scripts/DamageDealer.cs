@@ -69,30 +69,39 @@ public class DamageDealer : MonoBehaviour
         if (exploded) return;
         exploded = true;
 
-        // Disable all colliders immediately to prevent repeated trigger calls
         foreach (Collider col in GetComponentsInChildren<Collider>())
         {
             if (col != null)
                 col.enabled = false;
         }
 
-        // Spawn explosion VFX once
         if (explosionEffect)
         {
             GameObject vfx = Instantiate(explosionEffect, transform.position, Quaternion.identity);
+            vfx.SetActive(true);
 
-            ParticleSystem ps = vfx.GetComponentInChildren<ParticleSystem>();
-            if (ps != null)
-                Destroy(vfx, ps.main.duration + ps.main.startLifetime.constantMax + 0.25f);
-            else
-                Destroy(vfx, 5f);
+            ParticleSystem[] particles = vfx.GetComponentsInChildren<ParticleSystem>(true);
+
+            float longestDuration = 5f;
+
+            foreach (ParticleSystem ps in particles)
+            {
+                if (ps == null) continue;
+
+                ps.gameObject.SetActive(true);
+                ps.Play(true);
+
+                float duration = ps.main.duration + ps.main.startLifetime.constantMax;
+                if (duration > longestDuration)
+                    longestDuration = duration;
+            }
+
+            Destroy(vfx, longestDuration + 0.5f);
         }
 
-        // Play explosion sound once
         if (explosionSound)
             AudioSource.PlayClipAtPoint(explosionSound, transform.position, sfxVolume);
 
-        // Apply damage once per object, not once per collider
         var hits = Physics.OverlapSphere(transform.position, explosionRadius, ~0, QueryTriggerInteraction.Ignore);
 
         System.Collections.Generic.HashSet<int> damagedObjects = new System.Collections.Generic.HashSet<int>();
@@ -122,7 +131,6 @@ public class DamageDealer : MonoBehaviour
 
         Destroy(gameObject);
     }
-
 #if UNITY_EDITOR
     // Draw explosion radius gizmo in the editor for easier placement
     private void OnDrawGizmosSelected()

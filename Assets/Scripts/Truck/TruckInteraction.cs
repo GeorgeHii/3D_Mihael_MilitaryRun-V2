@@ -22,6 +22,7 @@ public class TruckInteraction : MonoBehaviour
     public float interactDistance = 4f;
 
     private bool isInTruck = false;
+    public bool IsInTruck => isInTruck;
     private PlayerInput playerInput;
     private PlayerInput truckInput;
     private Weapon playerWeapon;

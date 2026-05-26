@@ -1,4 +1,5 @@
 using UnityEngine;
+using Ezereal;
 
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -42,6 +43,9 @@ public class VehicleEnterExit : MonoBehaviour
     public AudioClip exitDoorClip;
 
     private bool isInsideVehicle;
+    public bool IsInsideVehicle => isInsideVehicle;
+
+    public EzerealCarController carController;
 
     private void Start()
     {
@@ -103,6 +107,9 @@ public class VehicleEnterExit : MonoBehaviour
     private void EnterVehicle()
     {
         isInsideVehicle = true;
+
+        if (carController != null)
+            carController.ForceStartEngine();
 
         PlayDoorSound(enterDoorClip);
 

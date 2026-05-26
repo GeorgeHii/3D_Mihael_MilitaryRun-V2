@@ -1,31 +1,29 @@
 using UnityEngine;
-using UnityEngine.Playables; // Timeline
-using UnityEngine.SceneManagement; // Scene loading
+using UnityEngine.Playables;
+using UnityEngine.SceneManagement;
 
 public class LevelEndTriggerCutscene : MonoBehaviour
 {
     [Header("Who can trigger")]
-    [Tooltip("Tag of the truck GameObject that should trigger the cutscene.")]
     public string truckTag = "Truck";
 
     [Header("Cutscene")]
-    [Tooltip("Pre-made Timeline to play when the truck enters.")]
-    public PlayableDirector cutscene;   // Assign your prepared Timeline here
-    public bool playOnTrigger = true;   // Keep true
+    public PlayableDirector cutscene;
+    public bool playOnTrigger = true;
 
     [Header("UI")]
-    [Tooltip("Panel to show after the cutscene finishes (e.g., 'Mission Complete').")]
-    public GameObject winPanel;         // Keep inactive in the scene
+    public GameObject winPanel;
 
-    [Header("Next Level")]
-    [Tooltip("If true, the game will auto-advance to the next level after a short delay.")]
-    public bool autoAdvance = false;
+    [Header("Disable During Cutscene - Optional")]
+    public Behaviour[] componentsToDisable;
+    public GameObject[] objectsToDisable;
 
-    [Tooltip("Seconds to wait before loading the next level (if autoAdvance is true).")]
-    public float nextLevelDelay = 2.0f;
-
-    [Tooltip("If set, this scene name will be loaded. If empty, we'll load current buildIndex + 1.")]
+    [Header("Scene Names")]
+    [Tooltip("Leave empty to load the next scene by Build Index.")]
     public string nextSceneName = "";
+
+    [Tooltip("Exact name of your Main Menu scene.")]
+    public string mainMenuSceneName = "MainMenu";
 
     [Header("One-shot")]
     public bool oneShot = true;
@@ -35,67 +33,120 @@ public class LevelEndTriggerCutscene : MonoBehaviour
 
     private void Reset()
     {
-        // Ensure this collider acts as a trigger.
-        var col = GetComponent<Collider>();
-        if (col != null) col.isTrigger = true;
+        Collider col = GetComponent<Collider>();
+        if (col != null)
+            col.isTrigger = true;
+    }
+
+    private void Start()
+    {
+        if (winPanel != null)
+            winPanel.SetActive(false);
+
+        if (cutscene != null)
+        {
+            cutscene.playOnAwake = false;
+            cutscene.stopped += OnCutsceneStopped;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (cutscene != null)
+            cutscene.stopped -= OnCutsceneStopped;
     }
 
     private void OnTriggerEnter(Collider other)
     {
         if (triggered && oneShot) return;
-        if (!other.CompareTag(truckTag)) return;
+        if (!IsTruck(other)) return;
 
         triggered = true;
 
+        DisableGameplay();
+
         if (cutscene != null && playOnTrigger)
         {
-            // Subscribe once, then play.
-            cutscene.stopped += OnCutsceneStopped;
             cutscene.Play();
         }
         else
         {
-            // No timeline: show panel immediately.
             ShowWinPanel();
+        }
+    }
+
+    private bool IsTruck(Collider other)
+    {
+        if (other.CompareTag(truckTag))
+            return true;
+
+        if (other.transform.root.CompareTag(truckTag))
+            return true;
+
+        TruckHealth truckHealth = other.GetComponentInParent<TruckHealth>();
+        if (truckHealth != null)
+            return true;
+
+        return false;
+    }
+
+    private void DisableGameplay()
+    {
+        if (componentsToDisable != null)
+        {
+            foreach (Behaviour component in componentsToDisable)
+            {
+                if (component != null)
+                    component.enabled = false;
+            }
+        }
+
+        if (objectsToDisable != null)
+        {
+            foreach (GameObject obj in objectsToDisable)
+            {
+                if (obj != null)
+                    obj.SetActive(false);
+            }
         }
     }
 
     private void OnCutsceneStopped(PlayableDirector director)
     {
-        // Unsubscribe (safety).
-        cutscene.stopped -= OnCutsceneStopped;
         ShowWinPanel();
     }
 
     private void ShowWinPanel()
     {
-        if (panelShown) return; // Prevent double-show
+        if (panelShown) return;
         panelShown = true;
 
         if (winPanel != null)
             winPanel.SetActive(true);
 
-        // Unlock cursor for UI interaction
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
-        if (autoAdvance)
-            Invoke(nameof(LoadNextLevel), nextLevelDelay);
+        Debug.Log("Win Panel shown. Waiting for player button click.");
     }
 
-    /// <summary>
-    /// Public hook for a UI Button on the Win Panel (OnClick -> NextLevelButton).
-    /// </summary>
     public void NextLevelButton()
     {
+        Debug.Log("Next Level button clicked.");
         LoadNextLevel();
     }
 
-    /// <summary>
-    /// Loads the next scene, either by name (if provided) or by build index + 1.
-    /// </summary>
+    public void MainMenuButton()
+    {
+        Debug.Log("Main Menu button clicked.");
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(mainMenuSceneName);
+    }
+
     private void LoadNextLevel()
     {
+        Time.timeScale = 1f;
+
         if (!string.IsNullOrWhiteSpace(nextSceneName))
         {
             SceneManager.LoadScene(nextSceneName);
@@ -105,11 +156,10 @@ public class LevelEndTriggerCutscene : MonoBehaviour
         int current = SceneManager.GetActiveScene().buildIndex;
         int next = current + 1;
 
-        // Optional: guard if next index is out of range
         if (next >= SceneManager.sceneCountInBuildSettings)
         {
-            Debug.LogWarning("[LevelEndTriggerCutscene] Next scene index is out of range. Reloading current scene instead.");
-            next = current;
+            Debug.LogWarning("[LevelEndTriggerCutscene] No next scene found in Build Settings.");
+            return;
         }
 
         SceneManager.LoadScene(next);

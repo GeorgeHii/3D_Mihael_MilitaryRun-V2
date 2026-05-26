@@ -18,6 +18,10 @@ TagManager:
   - Enemy
   - Truck
   - Wall
+  - homing_missile
+  - Terrain
+  - 'Truck '
+  - Ally
   layers:
   - Default
   - TransparentFX
@@ -36,8 +40,8 @@ TagManager:
   - Invisible Wall
   - Projectile
   - Enemy
-  - 
-  - 
+  - WeakPoint
+  - Decoration
   - 
   - 
   - 

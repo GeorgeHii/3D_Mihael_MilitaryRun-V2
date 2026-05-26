@@ -215,11 +215,44 @@ namespace HomingMissile
 
             ApplySplashDamageOncePerObject();
 
-            if (thrust_sound)
-                thrust_sound.Pause();
+            if (thrust_sound != null)
+                thrust_sound.Stop();
 
-            if (destroy_effect)
-                Instantiate(destroy_effect, transform.position, transform.rotation);
+            // Spawn and force-play explosion effect.
+            if (destroy_effect != null)
+            {
+                GameObject explosion = Instantiate(
+                    destroy_effect,
+                    transform.position,
+                    Quaternion.identity
+                );
+
+                explosion.transform.SetParent(null);
+                explosion.SetActive(true);
+
+                ParticleSystem[] particleSystems =
+                    explosion.GetComponentsInChildren<ParticleSystem>(true);
+
+                float destroyAfter = 3f;
+
+                foreach (ParticleSystem ps in particleSystems)
+                {
+                    if (ps == null) continue;
+
+                    ps.gameObject.SetActive(true);
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    ps.Play(true);
+
+                    ParticleSystem.MainModule main = ps.main;
+                    float particleDuration = main.duration + main.startLifetime.constantMax;
+
+                    if (particleDuration > destroyAfter)
+                        destroyAfter = particleDuration;
+                }
+
+                Destroy(explosion, destroyAfter + 0.5f);
+
+            }
 
             if (smoke != null)
             {
