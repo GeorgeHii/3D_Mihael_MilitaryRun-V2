@@ -1708,28 +1708,47 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   player: {fileID: 2748913124992463393, guid: 19eadcf8fbed56b4da77ca94c1b4145f, type: 3}
-  truck: {fileID: 4347528807861872, guid: 17522f9e8d6737f43a51c33f4dc25fcb, type: 3}
+  truck: {fileID: 3506630635778922713, guid: fb40907ff3a6af8468f7c909080ca292, type: 3}
   muzzle: {fileID: 6461545062678456163}
   gunAudio: {fileID: 2275329889701846650}
   animator: {fileID: 3699853999506420268}
-  detectRadius: 35
-  fov: 120
+  detectRadius: 120
+  fov: 160
   obstructionMask:
     serializedVersion: 2
-    m_Bits: 327936
-  attackRange: 10
+    m_Bits: 262400
+  attackRange: 80
   fireRate: 2
-  damagePerShot: 4
-  baseSpread: 2.5
-  spreadAtMaxRange: 6
-  moveInaccuracy: 2.5
-  aimJitterFreq: 3
-  aimJitterAmp: 0.5
-  hitProbability: 0.75
+  damagePerShot: 2
+  baseSpread: 1.2
+  spreadAtMaxRange: 4
+  moveInaccuracy: 1.5
+  aimJitterFreq: 2
+  aimJitterAmp: 0.25
+  hitProbability: 0.8
   burstMin: 3
-  burstMax: 6
-  burstPause: 0.35
+  burstMax: 5
+  burstPause: 0.6
   repathInterval: 0.2
+  useBulletTracer: 1
+  tracerMaterial: {fileID: 0}
+  tracerColor: {r: 0.49056602, g: 0.3239144, b: 0, a: 0.9}
+  tracerDuration: 0.055
+  tracerStartWidth: 0.045
+  tracerEndWidth: 0.012
+  tracerMaxLength: 120
+  debugMode: 1
+  drawDebugGizmos: 1
+  printDebugLogs: 0
+  debugLogInterval: 0.5
+  currentDebugState: 
+  debugCurrentTarget: {fileID: 0}
+  debugDistanceToTarget: 0
+  debugAngleToTarget: 0
+  debugCanSeeTarget: 0
+  debugInAttackRange: 0
+  debugInCombat: 0
+  debugBlockedBy: 
 --- !u!114 &6917185895980114023
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3070,7 +3089,7 @@ Animator:
   m_Controller: {fileID: 9100000, guid: 80468225a9f823d4d934072eb7f889ce, type: 2}
   m_CullingMode: 1
   m_UpdateMode: 0
-  m_ApplyRootMotion: 1
+  m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0
@@ -7731,7 +7750,7 @@ Animator:
   m_Controller: {fileID: 9100000, guid: 80468225a9f823d4d934072eb7f889ce, type: 2}
   m_CullingMode: 1
   m_UpdateMode: 0
-  m_ApplyRootMotion: 1
+  m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0

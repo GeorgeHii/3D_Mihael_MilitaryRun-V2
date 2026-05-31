@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 public class MenuManager : MonoBehaviour
@@ -9,9 +10,16 @@ public class MenuManager : MonoBehaviour
     [Header("Level Buttons")]
     public LevelSelectionButton[] levelButtons;
 
+    [Header("Progress UI")]
+    [Tooltip("Assign the TMP text that displays: OPERATION PROGRESS | 1 / 8")]
+    public TMP_Text operationProgressText;
+
+    [SerializeField, Min(1)] private int totalLevels = 8;
+
     private void Start()
     {
         ShowMainMenu();
+        RefreshProgressText();
     }
 
     public void ShowMainMenu()
@@ -31,7 +39,13 @@ public class MenuManager : MonoBehaviour
         if (levelSelectionPanel != null)
             levelSelectionPanel.SetActive(true);
 
+        RefreshLevelSelectionUI();
+    }
+
+    public void RefreshLevelSelectionUI()
+    {
         RefreshAllLevelButtons();
+        RefreshProgressText();
     }
 
     public void RefreshAllLevelButtons()
@@ -45,27 +59,40 @@ public class MenuManager : MonoBehaviour
         }
     }
 
+    private void RefreshProgressText()
+    {
+        if (operationProgressText == null)
+            return;
+
+        int highestUnlockedLevel = LevelProgressManager.GetHighestUnlockedLevel();
+        highestUnlockedLevel = Mathf.Clamp(highestUnlockedLevel, 1, totalLevels);
+
+        operationProgressText.text =
+            $"OPERATION PROGRESS  |  {highestUnlockedLevel} / {totalLevels}";
+    }
+
     public void UnlockNextLevelForTesting()
     {
         int currentHighest = LevelProgressManager.GetHighestUnlockedLevel();
 
-        if (currentHighest < 8)
+        if (currentHighest < totalLevels)
         {
             LevelProgressManager.UnlockLevel(currentHighest + 1);
-            RefreshAllLevelButtons();
         }
+
+        RefreshLevelSelectionUI();
     }
 
     public void UnlockAllLevelsForTesting()
     {
         LevelProgressManager.UnlockAllLevels();
-        RefreshAllLevelButtons();
+        RefreshLevelSelectionUI();
     }
 
     public void ResetProgress()
     {
         LevelProgressManager.ResetProgress();
-        RefreshAllLevelButtons();
+        RefreshLevelSelectionUI();
     }
 
     public void QuitGame()

@@ -6,7 +6,7 @@ namespace InfimaGames.LowPolyShooterPack
 {
     /// <summary>
     /// Weapon. This class handles most of the things that weapons need,
-    /// plus hitscan damage applied when firing.
+    /// plus reliable hitscan damage applied when firing.
     /// </summary>
     public class Weapon : WeaponBehaviour
     {
@@ -22,15 +22,19 @@ namespace InfimaGames.LowPolyShooterPack
         [Tooltip("Amount of shots this weapon can shoot in a minute. It determines how fast the weapon shoots.")]
         [SerializeField] private int roundsPerMinutes = 200;
 
-        [Tooltip("Mask of things recognized when aiming/firing.")]
+        [Tooltip("Mask of things recognized when aiming/firing. Make sure Enemy layer is included.")]
         [SerializeField] private LayerMask mask = ~0;
 
-        [Tooltip("Maximum distance at which this weapon can fire accurately. Shots beyond this distance will not use linetracing for accuracy.")]
+        [Tooltip("Maximum distance at which this weapon can fire accurately.")]
         [SerializeField] private float maximumDistance = 500.0f;
 
         [Header("Damage (Hitscan)")]
         [Tooltip("Damage applied to hit targets when firing.")]
         [SerializeField] private float damagePerShot = 15.0f;
+
+        [Header("Debug")]
+        [Tooltip("Enable this temporarily to see what object the bullet is hitting.")]
+        [SerializeField] private bool debugHitInfo = false;
 
         [Header("Animation")]
         [Tooltip("Transform that represents the weapon's ejection port, meaning the part of the weapon that casings shoot from.")]
@@ -71,26 +75,16 @@ namespace InfimaGames.LowPolyShooterPack
 
         #region FIELDS
 
-        // Weapon Animator.
         private Animator animator;
-        // Attachment Manager.
         private WeaponAttachmentManagerBehaviour attachmentManager;
 
-        // Amount of ammunition left.
         private int ammunitionCurrent;
 
-        #region Attachment Behaviours
-        // Equipped Magazine Reference.
         private MagazineBehaviour magazineBehaviour;
-        // Equipped Muzzle Reference.
         private MuzzleBehaviour muzzleBehaviour;
-        #endregion
 
-        // The GameModeService used in this game!
         private IGameModeService gameModeService;
-        // The main player character behaviour component.
         private CharacterBehaviour characterBehaviour;
-        // The player character's camera (used for raycasts).
         private Transform playerCamera;
 
         #endregion
@@ -99,26 +93,23 @@ namespace InfimaGames.LowPolyShooterPack
 
         protected override void Awake()
         {
-            // Get Animator.
             animator = GetComponent<Animator>();
-            // Get Attachment Manager.
             attachmentManager = GetComponent<WeaponAttachmentManagerBehaviour>();
 
-            // Cache services & player.
             gameModeService = ServiceLocator.Current.Get<IGameModeService>();
             characterBehaviour = gameModeService.GetPlayerCharacter();
-            // Cache the world camera. We use this in line traces.
-            playerCamera = characterBehaviour.GetCameraWorld().transform;
+
+            if (characterBehaviour != null && characterBehaviour.GetCameraWorld() != null)
+                playerCamera = characterBehaviour.GetCameraWorld().transform;
         }
 
         protected override void Start()
         {
-            // Cache attachment references.
             magazineBehaviour = attachmentManager.GetEquippedMagazine();
             muzzleBehaviour = attachmentManager.GetEquippedMuzzle();
 
-            // Max out ammo.
-            ammunitionCurrent = magazineBehaviour.GetAmmunitionTotal();
+            if (magazineBehaviour != null)
+                ammunitionCurrent = magazineBehaviour.GetAmmunitionTotal();
         }
 
         #endregion
@@ -135,15 +126,15 @@ namespace InfimaGames.LowPolyShooterPack
         public override AudioClip GetAudioClipReloadEmpty() => audioClipReloadEmpty;
 
         public override AudioClip GetAudioClipFireEmpty() => audioClipFireEmpty;
-        public override AudioClip GetAudioClipFire() => muzzleBehaviour.GetAudioClipFire();
+        public override AudioClip GetAudioClipFire() => muzzleBehaviour != null ? muzzleBehaviour.GetAudioClipFire() : null;
 
         public override int GetAmmunitionCurrent() => ammunitionCurrent;
-        public override int GetAmmunitionTotal() => magazineBehaviour.GetAmmunitionTotal();
+        public override int GetAmmunitionTotal() => magazineBehaviour != null ? magazineBehaviour.GetAmmunitionTotal() : 0;
 
         public override bool IsAutomatic() => automatic;
         public override float GetRateOfFire() => roundsPerMinutes;
 
-        public override bool IsFull() => ammunitionCurrent == magazineBehaviour.GetAmmunitionTotal();
+        public override bool IsFull() => magazineBehaviour != null && ammunitionCurrent == magazineBehaviour.GetAmmunitionTotal();
         public override bool HasAmmunition() => ammunitionCurrent > 0;
 
         public override RuntimeAnimatorController GetAnimatorController() => controller;
@@ -155,72 +146,125 @@ namespace InfimaGames.LowPolyShooterPack
 
         public override void Reload()
         {
-            // Play reload animation.
-            animator.Play(HasAmmunition() ? "Reload" : "Reload Empty", 0, 0.0f);
+            if (animator != null)
+                animator.Play(HasAmmunition() ? "Reload" : "Reload Empty", 0, 0.0f);
         }
 
         public override void Fire(float spreadMultiplier = 1.0f)
         {
-            // Require muzzle & camera.
-            if (muzzleBehaviour == null || playerCamera == null)
+            if (muzzleBehaviour == null || playerCamera == null || magazineBehaviour == null)
                 return;
 
-            // If no ammo, play dry fire and exit.
             if (!HasAmmunition())
-            {
-                if (audioClipFireEmpty != null)
-                {
-                    // The package usually plays audio via muzzle/effects; keep default behavior.
-                    // If you want a guaranteed sound: add an AudioSource here and PlayOneShot.
-                }
                 return;
-            }
 
-            // Get muzzle socket.
             Transform muzzleSocket = muzzleBehaviour.GetSocket();
+            if (muzzleSocket == null)
+                return;
 
-            // Play firing animation.
-            animator.Play("Fire", 0, 0.0f);
+            if (animator != null)
+                animator.Play("Fire", 0, 0.0f);
 
-            // Consume ammo.
             ammunitionCurrent = Mathf.Clamp(ammunitionCurrent - 1, 0, magazineBehaviour.GetAmmunitionTotal());
 
-            // Play muzzle effects (flash/sound).
             muzzleBehaviour.Effect();
 
-            // Compute initial rotation from camera forward.
             Quaternion rotation = Quaternion.LookRotation(playerCamera.forward * 1000.0f - muzzleSocket.position);
 
-            // Raycast from camera for aim assist AND to apply damage.
-            if (Physics.Raycast(new Ray(playerCamera.position, playerCamera.forward),
-                                out RaycastHit hit, maximumDistance, mask))
+            Ray ray = new Ray(playerCamera.position, playerCamera.forward);
+
+            if (Physics.Raycast(ray, out RaycastHit hit, maximumDistance, mask, QueryTriggerInteraction.Collide))
             {
-                // Align the visual projectile toward the hit point.
                 rotation = Quaternion.LookRotation(hit.point - muzzleSocket.position);
 
-                // Apply damage to the hit object (EnemyAI implements ApplyDamage).
-                hit.collider.SendMessageUpwards("ApplyDamage", damagePerShot, SendMessageOptions.DontRequireReceiver);
-                hit.collider.SendMessageUpwards("TakeDamage", damagePerShot, SendMessageOptions.DontRequireReceiver);
+                if (debugHitInfo)
+                {
+                    Debug.Log(
+                        $"[Weapon] Hit: {hit.collider.name} | Root: {hit.collider.transform.root.name} | Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)}"
+                    );
 
-                // TODO (optional): spawn impact VFX/decals at hit.point using hit.normal.
+                    Debug.DrawRay(ray.origin, ray.direction * hit.distance, Color.red, 1.5f);
+                }
+
+                ApplyDamageToHit(hit.collider);
+            }
+            else
+            {
+                if (debugHitInfo)
+                    Debug.DrawRay(ray.origin, ray.direction * maximumDistance, Color.yellow, 1.5f);
             }
 
-            // Spawn the visual projectile (cosmetic bullet).
             if (prefabProjectile != null)
             {
                 GameObject projectile = Instantiate(prefabProjectile, muzzleSocket.position, rotation);
 
-                // The sample package uses a Rigidbody extension property "linearVelocity".
-                // Keep the original behavior for visuals.
                 Rigidbody rb = projectile.GetComponent<Rigidbody>();
                 if (rb != null)
                     rb.linearVelocity = projectile.transform.forward * projectileImpulse;
             }
         }
 
+        private void ApplyDamageToHit(Collider hitCollider)
+        {
+            if (hitCollider == null)
+                return;
+
+            global::EnemyHealth enemyHealth = FindEnemyHealthFromHit(hitCollider);
+
+            if (enemyHealth != null)
+            {
+                enemyHealth.ApplyDamage(damagePerShot);
+
+                if (debugHitInfo)
+                    Debug.Log($"[Weapon] Damage applied to EnemyHealth on: {enemyHealth.name} | Damage: {damagePerShot}");
+
+                return;
+            }
+
+            // Fallback for other damageable objects like mines, barrels, etc.
+            hitCollider.SendMessageUpwards("ApplyDamage", damagePerShot, SendMessageOptions.DontRequireReceiver);
+
+            if (debugHitInfo)
+                Debug.LogWarning($"[Weapon] No EnemyHealth found from hit collider: {hitCollider.name}");
+        }
+
+        private global::EnemyHealth FindEnemyHealthFromHit(Collider hitCollider)
+        {
+            if (hitCollider == null)
+                return null;
+
+            // Most common case: collider is child of the enemy root.
+            global::EnemyHealth health = hitCollider.GetComponentInParent<global::EnemyHealth>();
+            if (health != null)
+                return health;
+
+            // Less common case: EnemyHealth is below this object.
+            health = hitCollider.GetComponentInChildren<global::EnemyHealth>();
+            if (health != null)
+                return health;
+
+            // If the collider has an attached Rigidbody, check its hierarchy too.
+            if (hitCollider.attachedRigidbody != null)
+            {
+                Transform rbTransform = hitCollider.attachedRigidbody.transform;
+
+                health = rbTransform.GetComponentInParent<global::EnemyHealth>();
+                if (health != null)
+                    return health;
+
+                health = rbTransform.GetComponentInChildren<global::EnemyHealth>();
+                if (health != null)
+                    return health;
+            }
+
+            return null;
+        }
+
         public override void FillAmmunition(int amount)
         {
-            // Update the value by a certain amount.
+            if (magazineBehaviour == null)
+                return;
+
             ammunitionCurrent = amount != 0
                 ? Mathf.Clamp(ammunitionCurrent + amount, 0, GetAmmunitionTotal())
                 : magazineBehaviour.GetAmmunitionTotal();
@@ -228,7 +272,6 @@ namespace InfimaGames.LowPolyShooterPack
 
         public override void EjectCasing()
         {
-            // Spawn casing prefab at spawn point.
             if (prefabCasing != null && socketEjection != null)
                 Instantiate(prefabCasing, socketEjection.position, socketEjection.rotation);
         }
